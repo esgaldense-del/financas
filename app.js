@@ -63,7 +63,7 @@ async function sync(){
 function entrar(user){
  uidAtual=user.uid;D={cfg:defaults()};dirty=new Set();let tinha=false;
  try{const s=JSON.parse(localStorage.getItem(chave()));if(s?.D?.cfg){D=s.D;dirty=new Set(s.pend);tinha=true}}catch(e){}
- col=window.cloud.col(user.uid);document.body.classList.remove("fora");$("#quem").textContent=user.email;
+ col=window.cloud.col(user.uid);document.body.classList.remove("fora");$("#quem").textContent=user.email;NOME=(user.displayName||"").trim();
  status("Carregando…");
  // aparelho novo: só libera a tela depois de baixar os dados, para não sobrescrever a nuvem
  if(tinha){render();sync()}else{document.body.classList.add("espera");$("#main").innerHTML='<div class="card">Carregando seus dados…</div>';baixar()}
@@ -74,7 +74,7 @@ function sair(){tab="painel";view="lista";document.body.classList.remove("espera
 
 /* ---------- cálculos ---------- */
 const now=new Date();
-let Y=new Date().getFullYear(),mon=new Date().getMonth(),tab="painel",view="lista";
+let NOME="";window.setNome=n=>{NOME=(n||"").trim();if(uidAtual)render()};let Y=new Date().getFullYear(),mon=new Date().getMonth(),tab="painel",view="lista";
 const cfg=()=>D.cfg;
 const mkey=(y,m)=>`m-${y}-${String(m+1).padStart(2,"0")}`;
 const entries=(y=Y,m=mon)=>D[mkey(y,m)]?.e||[];
@@ -90,7 +90,7 @@ function year(){const ms=M.map((_,m)=>calc(m));const r={ms,rec:0,inv:0,desp:0,o:
  ms.forEach(x=>{for(const k of["rec","inv","desp","o","v","res"])r[k]+=x[k];for(const k of["cats","co","by"])for(const i in x[k])r[k][i]=(r[k][i]||0)+x[k][i]});
  r.n=ms.filter(x=>x.rec>0).length;return r}
 const ym=s=>{const[a,b]=s.split("-").map(Number);return a*12+b-1};
-const buyAt=(b,y,m)=>{const d=y*12+m-ym(b.start);return d>=0&&d<b.n?b.value:0};
+const buyAt=(b,y,m)=>{const d=y*12+m-ym(b.start);return d>=0&&(b.n===0||d<b.n)?b.value:0};
 const cardAt=(c,y,m)=>sum(c.buys.map(b=>buyAt(b,y,m)));
 function planTot(m){const p=plan();const rec=sum(p.rec.map(r=>r.v[m])),fix=sum(p.pag.map(r=>r.v[m])),card=sum(cfg().cards.map(c=>cardAt(c,Y,m)));const dest=rec*cfg().rule.o/100;return{rec,fix,card,pag:fix+card,dest,saldo:dest-fix-card,livre:rec-fix-card}}
 const col_=i=>`var(--c${i%9})`;
@@ -142,7 +142,7 @@ const V={};
 const fold=(t,h)=>`<details class="card"><summary>${t}</summary>${h}</details>`;
 const hero=(label,res,x)=>`<div class="hero"><small>${label}</small><strong class="${res<0?"bad":"ok"}">${brl(res)}</strong><div class="tri"><div><small>Entrou</small><b class="ok">${brl(x.rec)}</b></div><div><small>Saiu</small><b class="bad">${brl(x.desp)}</b></div><div><small>Guardado</small><b>${brl(x.inv)}</b></div></div><button class="p big" data-a="quick">+ Novo lançamento</button></div>`;
 V.painel=()=>{const x=year();
- return hero(`Saldo de ${Y}`,x.res,x)+ruleHero()+
+ return `<div class="card"><h2>Seja bem-vindo(a)${NOME?", "+esc(NOME.split(" ")[0]):""}! 👋</h2><p class="mut">Que bom ter você por aqui. Comece lançando suas receitas e despesas.</p></div>`+hero(`Saldo de ${Y}`,x.res,x)+ruleHero()+
 `<div class="card"><h2>Mês a mês em ${Y}</h2>${cols([["Receitas",x.ms.map(m=>m.rec),0],["Despesas",x.ms.map(m=>m.desp),1],["Investimentos",x.ms.map(m=>m.inv),2]],"Receitas, despesas e investimentos por mês")}</div>
 `+fold("Despesas por categoria",donut(catData(x),"Despesas por categoria"))+fold("Como estou na minha regra",method(x))+fold("Resumo anual completo",`<div class="scroll"><table><tr><th>Categoria / item</th>${M.map(m=>`<th>${m}</th>`).join("")}<th>Total</th></tr>`+
 cfg().cats.map(c=>`<tr class="t"><td>${esc(c.name)}</td>${x.ms.map(m=>`<td>${brl(m.cats[c.id]||0)}</td>`).join("")}<td>${brl(x.cats[c.id]||0)}</td></tr>`+c.items.filter(i=>x.by[i.id]).map(i=>`<tr><td class="mut">${esc(i.name)}</td>${x.ms.map(m=>`<td>${brl(m.by[i.id]||0)}</td>`).join("")}<td>${brl(x.by[i.id])}</td></tr>`).join("")).join("")+
@@ -172,7 +172,7 @@ function planMonth(){const p=plan(),t=planTot(mon),R=cfg().rule;
 
 V.cart=()=>{const C=cfg().cards,T=M.map((_,m)=>sum(C.map(c=>cardAt(c,Y,m)))),N=M.map((_,m)=>sum(C.map(c=>cardAt(c,Y+1,m))));
  const yearTable=c=>`<details><summary>Ver o ano inteiro</summary><div class="scroll"><table><tr><th>Compra</th>${M.map(m=>`<th>${m}</th>`).join("")}<th>Total</th></tr>${c.buys.map(b=>{const v=M.map((_,m)=>buyAt(b,Y,m));return`<tr><td>${esc(b.desc)}</td>${v.map(x=>`<td>${x?brl(x):""}</td>`).join("")}<td>${brl(sum(v))}</td></tr>`}).join("")}<tr class="t"><td>Fatura</td>${M.map((_,m)=>`<td>${brl(cardAt(c,Y,m))}</td>`).join("")}<td>${brl(sum(M.map((_,m)=>cardAt(c,Y,m))))}</td></tr></table></div></details>`;
- const buyRow=(c,b)=>{const k=Y*12+mon-ym(b.start)+1,[a,mm]=b.start.split("-"),act=k>=1&&k<=b.n;return`<div class="line"><div class="row sp"><b>${esc(b.desc)}</b><span>${act?brl(b.value):"–"}</span></div><div class="row sp"><span class="mut">${act?`Parcela ${k} de ${b.n}`:`${b.n}x desde ${M[mm-1]}/${a}`}</span><button class="s" data-a="buy" data-card="${c.id}" data-id="${b.id}">Editar</button></div>${bar(k/b.n,"var(--pri)")}</div>`};
+ const buyRow=(c,b)=>{const k=Y*12+mon-ym(b.start)+1,[a,mm]=b.start.split("-"),act=k>=1&&(b.n===0||k<=b.n);return`<div class="line"><div class="row sp"><b>${esc(b.desc)}</b><span>${act?brl(b.value):"–"}</span></div><div class="row sp"><span class="mut">${act?b.n===0?"Recorrente · todo mês":`Parcela ${k} de ${b.n}`:b.n===0?`Recorrente a partir de ${M[mm-1]}/${a}`:`${b.n}x desde ${M[mm-1]}/${a}`}</span><button class="s" data-a="buy" data-card="${c.id}" data-id="${b.id}">Editar</button></div>${b.n===0?"":bar(k/b.n,"var(--pri)")}</div>`};
  return monthBar()+kpis([[`Faturas de ${MF[mon]}`,brl(T[mon])],[`Total em ${Y}`,brl(sum(T))],[`Comprometido em ${Y+1}`,brl(sum(N))]])+
  C.map((c,n)=>`<div class="card"><div class="plastic p${n%4}"><div class="row sp"><b>${esc(c.name)}</b><span>${c.venc?`Vence dia ${c.venc}`:""}</span></div><small>Fatura de ${MF[mon]}</small><strong>${brl(cardAt(c,Y,mon))}</strong></div>${c.buys.map(b=>buyRow(c,b)).join("")||`<p class="mut">Nenhuma compra neste cartão.</p>`}<div class="row sp" style="margin:6px 0"><button class="s p" data-a="buy" data-card="${c.id}">+ Compra</button><button class="s" data-a="card" data-id="${c.id}">Editar cartão</button></div>${c.buys.length?yearTable(c):""}</div>`).join("")+`<button class="add" style="margin:0 0 14px" data-a="card">+ Adicionar cartão</button>`+
  (C.length?`<div class="grid"><div class="card"><h2>Faturas por mês</h2>${cols([[String(Y),T,1],[String(Y+1),N,2]],"Faturas por mês")}</div><div class="card"><h2>Peso de cada cartão em ${Y}</h2>${donut(C.map((c,i)=>[c.name,sum(M.map((_,m)=>cardAt(c,Y,m))),i]),"Total por cartão")}</div></div>`:"")};
@@ -203,7 +203,7 @@ const TYPES={rec:"Receita",inv:"Investimento",desp:"Despesa"};
 V.ajustes=()=>{
  return ruleHero()+`<div class="card"><div class="row sp"><h2 style="margin:0">Categorias e itens</h2><button class="p" data-a="cat">+ Nova categoria</button></div><p class="mut">Toque em Obrigatória/Variável para trocar.</p></div>
 <div class="grid">${cfg().cats.map(c=>`<div class="card"><div class="row sp"><h3>${esc(c.name)} <span class="mut">${TYPES[c.type]}</span></h3><button class="s" data-a="cat" data-id="${c.id}">Editar</button></div><table style="table-layout:fixed">${c.items.map(i=>`<tr><td style="white-space:normal">${esc(i.name)}${i.venc?`<div class="mut">vence dia ${i.venc}</div>`:""}</td><td style="width:105px">${c.type==="desp"?`<button class="s ${i.custo==="O"?"on":""}" data-a="custo" data-id="${i.id}">${i.custo==="O"?"Obrigatória":"Variável"}</button>`:""}</td><td style="width:75px"><button class="s" data-a="item" data-cat="${c.id}" data-id="${i.id}">Editar</button></td></tr>`).join("")}</table><button class="s" data-a="item" data-cat="${c.id}" style="margin-top:8px">+ Novo item</button></div>`).join("")}</div>
-<div class="card"><h2>Sua conta</h2><p class="mut" id="conta">${esc($("#quem").textContent)}</p><div class="row"><button class="p" data-a="install">Instalar como aplicativo</button><button data-a="logout">Sair</button></div></div><div class="card"><h2>Seus dados</h2><div class="row"><button class="p" data-a="export">Baixar cópia de segurança</button><button data-a="import">Importar dados</button><button data-a="reset">Apagar tudo</button></div></div>`};
+<div class="card"><h2>Sua conta</h2><p class="mut" id="conta">${NOME?esc(NOME)+" · ":""}${esc($("#quem").textContent)}</p><div class="row"><button class="p" data-a="install">Instalar como aplicativo</button><button data-a="logout">Sair</button></div></div><div class="card"><h2>Seus dados</h2><div class="row"><button class="p" data-a="export">Baixar cópia de segurança</button><button data-a="import">Importar dados</button><button data-a="reset">Apagar tudo</button></div></div>`};
 
 const TABS=[["painel","Início"],["lanc","Lançamentos"],["plan","Planejamento"],["cart","Cartões"],["metas","Metas"],["diag","Diagnóstico"],["ajustes","Ajustes"],["mais","Mais"]];
 V.mais=()=>[["metas","Metas de gastos","Quanto separar para cada coisa"],["diag","Diagnóstico","Como está o comprometimento da renda"],["ajustes","Ajustes","Regra, categorias e sua conta"]].map(a=>`<button class="menu" data-a="tab" data-v="${a[0]}"><b>${a[1]}</b><small>${a[2]}</small></button>`).join("");
@@ -213,8 +213,8 @@ function render(){
  const ys=new Set([Y,Y-1,Y+1,now.getFullYear()]);Object.keys(D).forEach(k=>{const m=k.match(/^[pm]-(\d{4})/);if(m)ys.add(+m[1])});
  for(let y=2026;y<=2030;y++)ys.add(y);
  $("#year").innerHTML=[...ys].sort().map(y=>`<option ${y===Y?"selected":""}>${y}</option>`).join("");
- const grupo=["metas","diag","ajustes"].includes(tab)?"mais":tab;
- $("#nav").innerHTML=TABS.filter(t=>!["metas","diag","ajustes"].includes(t[0])).map(t=>`<button class="${t[0]===grupo?"on":""}" data-a="tab" data-v="${t[0]}" ${t[0]===grupo?'aria-current="page"':""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[t[0]]}"/></svg><span>${t[0]==="painel"?"Início":t[0]==="lanc"?"Lançar":t[0]==="plan"?"Planejar":t[1]}</span></button>`).join("");
+ const grupo=tab;
+ $("#nav").innerHTML=TABS.filter(t=>t[0]!=="mais").map(t=>`<button class="${t[0]===grupo?"on":""}" data-a="tab" data-v="${t[0]}" ${t[0]===grupo?'aria-current="page"':""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[t[0]]}"/></svg><span>${t[0]==="painel"?"Início":t[0]==="lanc"?"Lançar":t[0]==="plan"?"Planejar":t[1]}</span></button>`).join("");
  $("#title").textContent=TABS.find(t=>t[0]===tab)[1];$("#chip").textContent="Regra "+rname(cfg().rule);
  const sc=[...document.querySelectorAll(".scroll,.months")].map(e=>e.scrollLeft);
  const ab=ultimaTela===tab?[...document.querySelectorAll("#main details")].map(e=>e.open):[];ultimaTela=tab;
@@ -263,8 +263,8 @@ const A={
  prep:d=>{const r=plan()[d.k].find(x=>x.id===d.id),i=r.v.findIndex(v=>v);if(i<0)return confirmBox("Preencha o valor de um mês antes de repetir.",()=>{});confirmBox(`Copiar ${brl(r.v[i])} de ${M[i]} até Dez? Os valores desses meses serão substituídos.`,()=>{r.v=r.v.map((v,m)=>m>i?r.v[i]:v);save("p-"+Y)})},
  pcopy:()=>{const o=D["p-"+(Y-1)];if(!o)return confirmBox(`Não há planejamento em ${Y-1}.`,()=>{});confirmBox(`Substituir o planejamento de ${Y} pelo de ${Y-1}?`,()=>{D["p-"+Y]=JSON.parse(JSON.stringify(o));save("p-"+Y)})},
  card:d=>{const c=cfg().cards.find(x=>x.id===d.id);modal(c?"Editar cartão":"Novo cartão",[{n:"name",l:"Nome do cartão",v:c?.name},{n:"venc",l:"Dia do vencimento",im:"numeric",v:c?.venc}],f=>{if(!f.name.trim())return"Informe o nome.";if(c){c.name=f.name.trim();c.venc=day(f.venc)}else cfg().cards.push({id:uid(),name:f.name.trim(),venc:day(f.venc),buys:[]});save()},c&&(()=>confirmBox(`Excluir o cartão “${c.name}” e todas as compras dele?`,()=>{cfg().cards=cfg().cards.filter(x=>x!==c);save()})))},
- buy:d=>{const c=cfg().cards.find(x=>x.id===d.card),b=c.buys.find(x=>x.id===d.id);modal(b?"Editar compra":`Nova compra · ${c.name}`,[{n:"desc",l:"Descrição",v:b?.desc},{n:"val",l:"Valor (R$)",im:"decimal",v:b?fmtN(b.value):""},{n:"mode",l:"O valor acima é",v:"p",o:[["p","de cada parcela"],["t","o total da compra"]]},{n:"n",l:"Número de parcelas",im:"numeric",v:b?.n||1},{n:"start",l:"Primeira fatura (mês)",v:b?+b.start.slice(5):mon+1,o:MF.map((m,i)=>[i+1,m])},{n:"y",l:"Ano da primeira fatura",im:"numeric",v:b?b.start.slice(0,4):Y}],
-  f=>{const n=Math.round(num(f.n)),y=Math.round(num(f.y));let v=num(f.val);if(!f.desc.trim())return"Informe a descrição.";if(v<=0)return"Informe o valor.";if(n<1||n>420)return"Parcelas entre 1 e 420.";if(y<2000||y>2100)return"Ano inválido.";if(f.mode==="t")v=Math.round(v/n*100)/100;const o={id:b?.id||uid(),desc:f.desc.trim(),value:v,n,start:`${y}-${String(f.start).padStart(2,"0")}`};b?Object.assign(b,o):c.buys.push(o);save()},
+ buy:d=>{const c=cfg().cards.find(x=>x.id===d.card),b=c.buys.find(x=>x.id===d.id);modal(b?"Editar compra":`Nova compra · ${c.name}`,[{n:"desc",l:"Descrição",v:b?.desc},{n:"val",l:"Valor (R$)",im:"decimal",v:b?fmtN(b.value):""},{n:"mode",l:"Tipo de compra",v:b&&b.n===0?"r":"p",o:[["p","Parcelada: valor de cada parcela"],["t","Parcelada: valor total da compra"],["r","Assinatura / recorrente (todo mês)"]]},{n:"n",l:"Número de parcelas (ignore se for assinatura)",im:"numeric",v:b?.n||1},{n:"start",l:"Primeira fatura (mês)",v:b?+b.start.slice(5):mon+1,o:MF.map((m,i)=>[i+1,m])},{n:"y",l:"Ano da primeira fatura",im:"numeric",v:b?b.start.slice(0,4):Y}],
+  f=>{const rc=f.mode==="r",n=rc?0:Math.round(num(f.n)),y=Math.round(num(f.y));let v=num(f.val);if(!f.desc.trim())return"Informe a descrição.";if(v<=0)return"Informe o valor.";if(!rc&&(n<1||n>420))return"Parcelas entre 1 e 420.";if(y<2000||y>2100)return"Ano inválido.";if(f.mode==="t")v=Math.round(v/n*100)/100;const o={id:b?.id||uid(),desc:f.desc.trim(),value:v,n,start:`${y}-${String(f.start).padStart(2,"0")}`};b?Object.assign(b,o):c.buys.push(o);save()},
   b&&(()=>{c.buys=c.buys.filter(x=>x!==b);save();close();render()}));
   const s=$('[name=start]');s.value=b?+b.start.slice(5):mon+1},
  env:d=>{const E=cfg().env,e=E.list.find(x=>x.id===d.id);modal(e?"Editar envelope":"Novo envelope",[{n:"name",l:"Nome",v:e?.name},{n:"g",l:"Faz parte de",v:e?.g||"v",o:[["o","Obrigatórias"],["v","Variáveis (dia a dia)"],["i","Investimentos / reserva"]]},{n:"pct",l:E.follow?"Peso dentro do grupo":"Percentual da renda",im:"decimal",v:e?fmtN(e.pct):""},{n:"weekly",l:"Mostrar valor semanal",v:e?.weekly?"1":"0",o:[["0","Não"],["1","Sim"]]}],f=>{if(!f.name.trim())return"Informe o nome.";const p=num(f.pct);if(p<0||p>100)return"Use um número de 0 a 100.";const o={id:e?.id||uid(),name:f.name.trim(),g:f.g,pct:p,weekly:f.weekly==="1"};e?Object.assign(e,o):E.list.push(o);save()},e&&(()=>{E.list=E.list.filter(x=>x!==e);save();close();render()}))},

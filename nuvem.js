@@ -11,10 +11,10 @@ async function iniciar(){
  window.cloud={sair:()=>A.signOut(auth),col:uid=>({
   get:async()=>{const s=await F.getDocsFromServer(F.collection(db,"users",uid,"docs"));return{docs:s.docs.map(d=>({id:d.id,data:()=>JSON.parse(d.data().j)}))}},
   doc:k=>({set:v=>F.setDoc(F.doc(db,"users",uid,"docs",k),{j:JSON.stringify(v)}),delete:()=>F.deleteDoc(F.doc(db,"users",uid,"docs",k))})})};
- const dados=()=>({email:form.email.value.trim(),senha:form.senha.value});
- const acao=fn=>async()=>{const d=dados();if(!d.email||d.senha.length<6)return msg("Informe o e-mail e uma senha com 6 caracteres ou mais.");msg("Aguarde…");try{await fn(auth,d.email,d.senha);msg("")}catch(e){falha(e)}};
+ const dados=()=>({email:form.email.value.trim(),senha:form.senha.value,nome:form.nome.value.trim()});
+ const acao=(fn,novo)=>async()=>{const d=dados();if(!d.email||d.senha.length<6)return msg("Informe o e-mail e uma senha com 6 caracteres ou mais.");msg("Aguarde…");try{const r=await fn(auth,d.email,d.senha);if(novo&&d.nome&&r&&r.user){try{await A.updateProfile(r.user,{displayName:d.nome})}catch(_){}window.setNome&&window.setNome(d.nome)}msg("")}catch(e){falha(e)}};
  form.addEventListener("submit",acao(A.signInWithEmailAndPassword));
- document.querySelector("#criar").onclick=acao(A.createUserWithEmailAndPassword);
+ document.querySelector("#criar").onclick=acao(A.createUserWithEmailAndPassword,true);
  document.querySelector("#esqueci").onclick=async()=>{const{email}=dados();if(!email)return msg("Digite seu e-mail primeiro.");try{auth.languageCode="pt-BR";await A.sendPasswordResetEmail(auth,email);msg("Se houver conta com esse e-mail, enviamos o link. Veja também o spam.")}catch(e){falha(e)}};
  A.onAuthStateChanged(auth,u=>{if(u){form.reset();entrar(u)}else sair()});
 }

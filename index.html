@@ -21,9 +21,9 @@ button{cursor:pointer;font-weight:600}button.p{background:var(--pri);color:#fff;
 .add{width:100%;margin-top:10px;background:var(--soft);color:var(--pri);border-color:transparent}.big{width:100%;min-height:52px;font-size:16px;margin-top:16px}
 :focus-visible{outline:2px solid var(--pri);outline-offset:2px}
 #nav{position:fixed;z-index:5;left:0;right:0;bottom:0;display:flex;background:#fff;border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
-#nav button{flex:1;min-width:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;font-size:11.5px;color:var(--mut)}#nav button.on{color:var(--pri);background:var(--soft)}
+#nav{overflow-x:auto;scrollbar-width:none}#nav::-webkit-scrollbar{display:none}#nav button{flex:1 0 74px;min-width:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;font-size:11.5px;color:var(--mut)}#nav button.on{color:var(--pri);background:var(--soft)}
 #nav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-@media(min-width:900px){body{padding-left:210px}#nav{top:0;right:auto;width:210px;flex-direction:column;justify-content:flex-start;gap:4px;padding:24px 14px;border:0;border-right:1px solid var(--line)}#nav button{flex:none;flex-direction:row;gap:12px;font-size:14px;padding:12px 14px}}
+@media(min-width:900px){body{padding-left:210px}#nav{top:0;right:auto;width:210px;flex-direction:column;justify-content:flex-start;gap:4px;padding:24px 14px;border:0;border-right:1px solid var(--line)}#nav{overflow:visible}#nav button{flex:none;flex-direction:row;gap:12px;font-size:14px;padding:12px 14px}}
 .card,.kpi{background:#fff;border:1px solid var(--line);border-radius:18px;min-width:0}.card{padding:18px;margin-bottom:14px}.kpi{padding:13px 15px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px;margin-bottom:14px}.grid>.card{margin:0}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:14px}.kpi small,.mut{color:var(--mut);font-size:13px}.kpi b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
@@ -55,15 +55,15 @@ dialog label{display:block;font-size:13px;color:var(--mut);margin-bottom:12px}di
 dialog label input.valor{font-size:28px;font-weight:700;min-height:60px}
 dialog label.check{display:flex;gap:10px;align-items:center}dialog label.check input{width:20px;min-height:20px;margin:0}
 #login{display:none;max-width:400px;margin:auto;padding:36px 16px}body.fora{padding-left:0}body.espera>#nav,body.espera #year,body.espera>.top #chip{display:none}body.fora #login{display:block}body.fora>.top,body.fora>#nav,body.fora>main{display:none}
-#login input{width:100%;margin:5px 0 12px;background:var(--soft);border-color:transparent}#login label{font-size:13px;color:var(--mut)}#login button{width:100%;margin-top:6px}#quem{display:none}
+#login input{width:100%;margin:5px 0 12px;background:var(--soft);border-color:transparent}#login label{font-size:13px;color:var(--mut)}#login button{width:100%;margin-top:6px}#quem{display:none}.hdr{display:flex;gap:8px;align-items:center}body.fora #hsair,body.espera #hsair{display:none}
 @media(min-width:1100px){.top,main{max-width:1080px}.top{padding:28px 32px 14px}main{padding:0 32px 24px}.card{padding:22px}}
 </style>
 </head>
 <body class="fora">
 <section id="login"><div class="hero"><small>Bem-vinda</small><strong style="font-size:26px">Controle e Planejamento Financeiro</strong></div>
-<form class="card" id="lf"><label>E-mail<input name="email" type="email" autocomplete="email" required></label><label>Senha (mínimo 6 caracteres)<input name="senha" type="password" autocomplete="current-password" required minlength="6"></label><p id="lmsg" class="bad" role="status"></p><button class="p">Entrar</button><button type="button" id="criar">Criar minha conta</button><button type="button" class="ghost" id="esqueci">Esqueci minha senha</button></form>
+<form class="card" id="lf"><label>Seu nome (para criar a conta)<input name="nome" type="text" autocomplete="given-name" maxlength="40"></label><label>E-mail<input name="email" type="email" autocomplete="email" required></label><label>Senha (mínimo 6 caracteres)<input name="senha" type="password" autocomplete="current-password" required minlength="6"></label><p id="lmsg" class="bad" role="status"></p><button class="p">Entrar</button><button type="button" id="criar">Criar minha conta</button><button type="button" class="ghost" id="esqueci">Esqueci minha senha</button></form>
 <p class="mut">Cada conta vê somente os próprios lançamentos. Os dados ficam guardados em um banco de dados administrado pela responsável por este sistema.</p></section><span id="quem"></span>
-<header class="top"><div><h1 id="title">Início</h1><span id="chip"></span><span id="st"></span></div><select id="year" aria-label="Ano"></select></header>
+<header class="top"><div><h1 id="title">Início</h1><span id="chip"></span><span id="st"></span></div><span class="hdr"><select id="year" aria-label="Ano"></select><button class="s" data-a="logout" id="hsair">Sair</button></span></header>
 <nav id="nav" aria-label="Menu"></nav>
 <main id="main"></main>
 <dialog id="dlg"><form id="frm" novalidate></form></dialog>
