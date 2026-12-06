@@ -232,6 +232,13 @@ function modal(title,fields,ok,del,okText="Salvar"){
  if(!$("#dlg").open)$("#dlg").showModal();
 }
 const close=()=>$("#dlg").close();
+function ccUpdate(){const F=$("#frm");if(!F.elements.ct)return;const t=F.elements.ct.value,m=F.elements.modo.value;
+ F.querySelectorAll("[data-cc]").forEach(e=>e.hidden=e.dataset.cc!==t);
+ $("#ct-ajuda").textContent={u:"Uma compra só, que entra apenas na fatura do mês escolhido.",p:"Compra dividida em parcelas, uma em cada fatura.",r:"Assinatura ou cobrança todo mês, sem data para acabar."}[t];
+ $("#ct-lv").textContent=t==="r"?"Valor cobrado por mês (R$)":t==="p"?(m==="t"?"Valor total da compra (R$)":"Valor de cada parcela (R$)"):"Valor da compra (R$)";
+ const v=num(F.elements.val.value),n=Math.round(num(F.elements.n.value));
+ $("#ct-prev").textContent=t==="p"&&v>0&&n>=2?(m==="t"?`Cada parcela: ${brl(Math.round(v/n*100)/100)} (${n}x)`:`Total da compra: ${brl(Math.round(v*n*100)/100)} (${n}x de ${brl(v)})`):"";}
+$("#frm").addEventListener("input",ccUpdate);$("#frm").addEventListener("change",ccUpdate);
 const confirmBox=(msg,fn)=>modal("Confirmar",[{html:`<p>${esc(msg)}</p>`}],()=>{fn()},null,"Confirmar");
 $("#frm").addEventListener("submit",e=>{e.preventDefault();const cur=onOk;const r=cur(Object.fromEntries(new FormData(e.target)));if(typeof r==="string"){$("#err").textContent=r;return}if(onOk===cur)close();render()});
 
@@ -263,10 +270,20 @@ const A={
  prep:d=>{const r=plan()[d.k].find(x=>x.id===d.id),i=r.v.findIndex(v=>v);if(i<0)return confirmBox("Preencha o valor de um mês antes de repetir.",()=>{});confirmBox(`Copiar ${brl(r.v[i])} de ${M[i]} até Dez? Os valores desses meses serão substituídos.`,()=>{r.v=r.v.map((v,m)=>m>i?r.v[i]:v);save("p-"+Y)})},
  pcopy:()=>{const o=D["p-"+(Y-1)];if(!o)return confirmBox(`Não há planejamento em ${Y-1}.`,()=>{});confirmBox(`Substituir o planejamento de ${Y} pelo de ${Y-1}?`,()=>{D["p-"+Y]=JSON.parse(JSON.stringify(o));save("p-"+Y)})},
  card:d=>{const c=cfg().cards.find(x=>x.id===d.id);modal(c?"Editar cartão":"Novo cartão",[{n:"name",l:"Nome do cartão",v:c?.name},{n:"venc",l:"Dia do vencimento",im:"numeric",v:c?.venc}],f=>{if(!f.name.trim())return"Informe o nome.";if(c){c.name=f.name.trim();c.venc=day(f.venc)}else cfg().cards.push({id:uid(),name:f.name.trim(),venc:day(f.venc),buys:[]});save()},c&&(()=>confirmBox(`Excluir o cartão “${c.name}” e todas as compras dele?`,()=>{cfg().cards=cfg().cards.filter(x=>x!==c);save()})))},
- buy:d=>{const c=cfg().cards.find(x=>x.id===d.card),b=c.buys.find(x=>x.id===d.id);modal(b?"Editar compra":`Nova compra · ${c.name}`,[{n:"desc",l:"Descrição",v:b?.desc},{n:"val",l:"Valor (R$)",im:"decimal",v:b?fmtN(b.value):""},{n:"mode",l:"Tipo de compra",v:b&&b.n===0?"r":"p",o:[["p","Parcelada: valor de cada parcela"],["t","Parcelada: valor total da compra"],["r","Assinatura / recorrente (todo mês)"]]},{n:"n",l:"Número de parcelas (ignore se for assinatura)",im:"numeric",v:b?.n||1},{n:"start",l:"Primeira fatura (mês)",v:b?+b.start.slice(5):mon+1,o:MF.map((m,i)=>[i+1,m])},{n:"y",l:"Ano da primeira fatura",im:"numeric",v:b?b.start.slice(0,4):Y}],
-  f=>{const rc=f.mode==="r",n=rc?0:Math.round(num(f.n)),y=Math.round(num(f.y));let v=num(f.val);if(!f.desc.trim())return"Informe a descrição.";if(v<=0)return"Informe o valor.";if(!rc&&(n<1||n>420))return"Parcelas entre 1 e 420.";if(y<2000||y>2100)return"Ano inválido.";if(f.mode==="t")v=Math.round(v/n*100)/100;const o={id:b?.id||uid(),desc:f.desc.trim(),value:v,n,start:`${y}-${String(f.start).padStart(2,"0")}`};b?Object.assign(b,o):c.buys.push(o);save()},
-  b&&(()=>{c.buys=c.buys.filter(x=>x!==b);save();close();render()}));
-  const s=$('[name=start]');s.value=b?+b.start.slice(5):mon+1},
+ buy:d=>{const c=cfg().cards.find(x=>x.id===d.card),b=c.buys.find(x=>x.id===d.id);
+  const ct=b?(b.n===0?"r":b.n===1?"u":"p"):"u",[ya,ma]=b?b.start.split("-"):[Y,String(mon+1)];
+  modal(b?"Editar compra":`Nova compra · ${c.name}`,[{html:`<div class="tipos" role="radiogroup" aria-label="Tipo de compra">${[["u","Compra única"],["p","Parcelada"],["r","Recorrente"]].map(t=>`<label class="t-desp"><input type="radio" name="ct" value="${t[0]}" ${t[0]===ct?"checked":""}><span>${t[1]}</span></label>`).join("")}</div>
+<p class="mut" id="ct-ajuda"></p>
+<label>Descrição<input name="desc" value="${esc(b?.desc)}"></label>
+<div data-cc="p"><label>O que você vai informar?<select name="modo"><option value="t">O valor total da compra</option><option value="p" ${b&&ct==="p"?"selected":""}>O valor de cada parcela</option></select></label></div>
+<label><span id="ct-lv">Valor (R$)</span><input name="val" inputmode="decimal" placeholder="0,00" value="${b?fmtN(b.value):""}"></label>
+<div data-cc="p"><label>Quantas parcelas?<input name="n" inputmode="numeric" value="${ct==="p"?b.n:""}" placeholder="Ex.: 10"></label><p class="mut" id="ct-prev"></p></div>
+<label>Mês da primeira fatura<select name="start">${MF.map((m,k)=>`<option value="${k+1}" ${k+1===+ma?"selected":""}>${m}</option>`).join("")}</select></label>
+<label>Ano da primeira fatura<input name="y" inputmode="numeric" value="${ya}"></label>`}],
+  f=>{const t=f.ct||"u",y=Math.round(num(f.y));let v=num(f.val),n=1;if(!f.desc.trim())return"Informe a descrição.";if(v<=0)return"Informe o valor.";if(y<2000||y>2100)return"Ano inválido.";
+   if(t==="r")n=0;else if(t==="p"){n=Math.round(num(f.n));if(n<2||n>420)return"Informe o número de parcelas (de 2 a 420).";if(f.modo==="t")v=Math.round(v/n*100)/100}
+   const o={id:b?.id||uid(),desc:f.desc.trim(),value:v,n,start:`${y}-${String(f.start).padStart(2,"0")}`};b?Object.assign(b,o):c.buys.push(o);save()},
+  b&&(()=>{c.buys=c.buys.filter(x=>x!==b);save();close();render()}));ccUpdate()},
  env:d=>{const E=cfg().env,e=E.list.find(x=>x.id===d.id);modal(e?"Editar envelope":"Novo envelope",[{n:"name",l:"Nome",v:e?.name},{n:"g",l:"Faz parte de",v:e?.g||"v",o:[["o","Obrigatórias"],["v","Variáveis (dia a dia)"],["i","Investimentos / reserva"]]},{n:"pct",l:E.follow?"Peso dentro do grupo":"Percentual da renda",im:"decimal",v:e?fmtN(e.pct):""},{n:"weekly",l:"Mostrar valor semanal",v:e?.weekly?"1":"0",o:[["0","Não"],["1","Sim"]]}],f=>{if(!f.name.trim())return"Informe o nome.";const p=num(f.pct);if(p<0||p>100)return"Use um número de 0 a 100.";const o={id:e?.id||uid(),name:f.name.trim(),g:f.g,pct:p,weekly:f.weekly==="1"};e?Object.assign(e,o):E.list.push(o);save()},e&&(()=>{E.list=E.list.filter(x=>x!==e);save();close();render()}))},
  pv:d=>{pv=d.v;render()},
  quick:()=>abrirLanc({}),
