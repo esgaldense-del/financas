@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#173f32">
+<link rel="apple-touch-icon" href="icone-180.png">
+<meta name="apple-mobile-web-app-title" content="Finanças">
+<title>Controle e Planejamento Financeiro</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=Manrope:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#fff;--card:#fff;--soft:#f6f3ef;--ink:#302625;--mut:#6e5f5a;--line:#ece5df;--pri:#173f32;--on:#fff;--bad:#8a2f3c;--warn:#7a5a17;--ok:#1d6a4c;--c0:#173f32;--c1:#7a2e3c;--c2:#c8b5a8;--c3:#5f8a74;--c4:#b9737c;--c5:#8a9a6b;--c6:#4c292f;--c7:#a58b7a;--c8:#9b9591;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Manrope,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.top{max-width:720px;margin:auto;padding:20px 18px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+h1,h2,.hero strong{font-family:"Playfair Display",Georgia,serif;font-weight:500}h1{font-size:28px;margin:0}h2{font-size:18px;margin:0 0 12px}h3{font-size:14.5px;margin:0}
+#chip{font-size:12px;color:var(--mut)}#st{font-size:11.5px;color:var(--mut);margin-left:8px}
+main{max-width:720px;margin:auto;padding:0 18px 10px}
+button,input,select{font:inherit;color:inherit;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:44px}
+button{cursor:pointer;font-weight:600}button.p{background:var(--pri);color:#fff;border-color:var(--pri)}button.on{border-color:var(--pri);color:var(--pri)}button.s{padding:5px 12px;min-height:36px;font-size:12.5px;border-radius:10px;background:var(--soft);border-color:transparent}button.s.p,button.s.on{background:var(--pri);color:#fff}button.ghost,button.s.ghost{background:none;color:var(--mut)}
+.add{width:100%;margin-top:10px;background:var(--soft);color:var(--pri);border-color:transparent}.big{width:100%;min-height:52px;font-size:16px;margin-top:16px}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+#nav{position:fixed;z-index:5;left:0;right:0;bottom:0;display:flex;background:#fff;border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+#nav button{flex:1;min-width:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;font-size:11.5px;color:var(--mut)}#nav button.on{color:var(--pri);background:var(--soft)}
+#nav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@media(min-width:900px){body{padding-left:210px}#nav{top:0;right:auto;width:210px;flex-direction:column;justify-content:flex-start;gap:4px;padding:24px 14px;border:0;border-right:1px solid var(--line)}#nav button{flex:none;flex-direction:row;gap:12px;font-size:14px;padding:12px 14px}}
+.card,.kpi{background:#fff;border:1px solid var(--line);border-radius:18px;min-width:0}.card{padding:18px;margin-bottom:14px}.kpi{padding:13px 15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px;margin-bottom:14px}.grid>.card{margin:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:14px}.kpi small,.mut{color:var(--mut);font-size:13px}.kpi b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.hero{border:1px solid var(--line);border-top:4px solid var(--pri);border-radius:18px;padding:20px;margin-bottom:14px}.hero small{display:block;color:var(--mut);font-size:12.5px}.hero strong{display:block;font-size:36px;line-height:1.25}
+.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px;border-top:1px solid var(--line);padding-top:12px}.tri b{display:block;font-size:14px;overflow-wrap:anywhere}
+.dia{font-size:12px;color:var(--mut);margin:14px 0 2px}.mov{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:11px 0}.mov span{min-width:0}.mov b{display:block}.mov small{display:block;color:var(--mut);font-weight:400}.mov em{font-style:normal;font-weight:700;white-space:nowrap}
+.menu{display:block;width:100%;text-align:left;padding:18px;margin-bottom:12px;border-radius:18px}.menu small{display:block;color:var(--mut);font-weight:400}
+details.card>summary{cursor:pointer;font-family:"Playfair Display",Georgia,serif;font-size:17px}details.card[open]>summary{margin-bottom:14px}summary{cursor:pointer;color:var(--pri);padding:2px 0}
+.rule select{max-width:100%;font-size:14px;font-weight:700;background:var(--soft);border-color:transparent}.rule .row>select{flex:1 1 240px;max-width:340px}
+.split{display:flex;height:8px;border-radius:99px;overflow:hidden;gap:2px;margin:14px 0 10px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.trio b{display:block;font-size:18px}.trio b[style*="--c2"]{color:var(--mut)!important}.trio small{color:var(--mut);font-size:12px;line-height:1.3;display:block}
+.tip{border-radius:12px;padding:10px 13px;font-size:13.5px;margin:8px 0;background:var(--soft)}main>.tip{margin:0 0 14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sp{justify-content:space-between}.bad{color:var(--bad)}.ok{color:var(--ok)}.warn{color:var(--warn)}
+.months{display:flex;gap:6px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none}.months button{flex:none}
+.seg{display:flex;background:var(--soft);border-radius:14px;padding:4px;margin-bottom:12px}.seg button{flex:1;border:0;background:none;min-height:38px;color:var(--mut)}.seg button.on{background:#fff;color:var(--pri)}
+.prow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;padding:14px 0;border-top:1px solid var(--line)}.prow input{width:100%;background:var(--soft);border-color:transparent}.prow label{font-size:11.5px;color:var(--mut);min-width:0}.prow label input{color:var(--ink)}.prow .nm,.prow .row{grid-column:1/-1}.prow .nm{font-weight:700}
+.line{padding:9px 0;border-top:1px solid var(--line)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:#fff;max-width:210px;overflow:hidden;text-overflow:ellipsis}th{font-size:11.5px;color:var(--mut)}tr.t td{font-weight:700}
+td input{width:90px;text-align:right;padding:4px 8px;min-height:34px;background:var(--soft);border-color:transparent}td input.n{width:150px;text-align:left}td input.d{width:52px}
+@media(max-width:600px){th:first-child,td:first-child{max-width:136px}td input.n{width:118px}}
+.bar{height:6px;background:var(--soft);border-radius:99px;overflow:hidden;margin:5px 0 12px}.bar i{display:block;height:100%;border-radius:99px}
+.leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin-top:8px}.leg span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:99px;background:var(--k);margin-right:6px}
+svg{display:block;max-width:100%;height:auto}svg text{fill:var(--mut);font-size:11px}svg[style*="min-width"]{max-width:680px;margin:auto}
+.waffle{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;max-width:260px}.waffle i{aspect-ratio:1;background:var(--soft);border-radius:4px}
+.plastic{border-radius:14px;padding:16px;color:#fff;margin-bottom:8px}.plastic small{display:block;margin-top:16px}.plastic strong{font-size:27px;font-family:"Playfair Display",Georgia,serif;font-weight:500}.p0{background:#173f32}.p1{background:#4c292f}.p2{background:#2f5a49}.p3{background:#302625}
+dialog{background:#fff;color:var(--ink);border:0;border-radius:22px;width:min(420px,94vw);max-height:92vh;padding:20px}dialog::backdrop{background:#30262599}
+dialog label{display:block;font-size:13px;color:var(--mut);margin-bottom:12px}dialog label input,dialog label select{display:block;width:100%;margin-top:4px;color:var(--ink);background:var(--soft);border-color:transparent}
+.tipos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}.tipos label{margin:0;position:relative}.tipos label input{position:absolute;opacity:0;margin:0}.tipos span{display:block;text-align:center;padding:11px 0;border:1px solid var(--line);border-radius:12px;font-weight:700;cursor:pointer;color:var(--ink)}.tipos input:checked+span{background:var(--pri);border-color:var(--pri);color:#fff}.tipos .t-desp input:checked+span{background:#7a2e3c;border-color:#7a2e3c}.tipos input:focus-visible+span{outline:2px solid var(--pri);outline-offset:2px}
+dialog label input.valor{font-size:28px;font-weight:700;min-height:60px}
+dialog label.check{display:flex;gap:10px;align-items:center}dialog label.check input{width:20px;min-height:20px;margin:0}
+#login{display:none;max-width:400px;margin:auto;padding:36px 16px}body.fora{padding-left:0}body.espera>#nav,body.espera #year,body.espera>.top #chip{display:none}body.fora #login{display:block}body.fora>.top,body.fora>#nav,body.fora>main{display:none}
+#login input{width:100%;margin:5px 0 12px;background:var(--soft);border-color:transparent}#login label{font-size:13px;color:var(--mut)}#login button{width:100%;margin-top:6px}#quem{display:none}
+</style>
+</head>
+<body class="fora">
+<section id="login"><div class="hero"><small>Bem-vinda</small><strong style="font-size:26px">Controle e Planejamento Financeiro</strong></div>
+<form class="card" id="lf"><label>E-mail<input name="email" type="email" autocomplete="email" required></label><label>Senha (mínimo 6 caracteres)<input name="senha" type="password" autocomplete="current-password" required minlength="6"></label><p id="lmsg" class="bad" role="status"></p><button class="p">Entrar</button><button type="button" id="criar">Criar minha conta</button><button type="button" class="ghost" id="esqueci">Esqueci minha senha</button></form>
+<p class="mut">Cada conta vê somente os próprios lançamentos. Os dados ficam guardados em um banco de dados administrado pela responsável por este sistema.</p></section><span id="quem"></span>
+<header class="top"><div><h1 id="title">Início</h1><span id="chip"></span><span id="st"></span></div><select id="year" aria-label="Ano"></select></header>
+<nav id="nav" aria-label="Menu"></nav>
+<main id="main"></main>
+<dialog id="dlg"><form id="frm" novalidate></form></dialog>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<footer class="mut" style="text-align:center;padding:0 16px 100px;margin:0">Criado e desenvolvido por Elisangela Galdense</footer>
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script type="module" src="nuvem.js"></script>
+</body>
+</html>
