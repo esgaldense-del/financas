@@ -211,6 +211,7 @@ const IC={painel:"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",lanc:"M12 
 let ultimaTela="";
 function render(){
  const ys=new Set([Y,Y-1,Y+1,now.getFullYear()]);Object.keys(D).forEach(k=>{const m=k.match(/^[pm]-(\d{4})/);if(m)ys.add(+m[1])});
+ for(let y=2026;y<=2030;y++)ys.add(y);
  $("#year").innerHTML=[...ys].sort().map(y=>`<option ${y===Y?"selected":""}>${y}</option>`).join("");
  const grupo=["metas","diag","ajustes"].includes(tab)?"mais":tab;
  $("#nav").innerHTML=TABS.filter(t=>!["metas","diag","ajustes"].includes(t[0])).map(t=>`<button class="${t[0]===grupo?"on":""}" data-a="tab" data-v="${t[0]}" ${t[0]===grupo?'aria-current="page"':""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[t[0]]}"/></svg><span>${t[0]==="painel"?"Início":t[0]==="lanc"?"Lançar":t[0]==="plan"?"Planejar":t[1]}</span></button>`).join("");
