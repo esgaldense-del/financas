@@ -8,7 +8,7 @@ async function iniciar(){
  if(!cfg||cfg.apiKey==="COLE_AQUI")return msg("Sistema ainda não configurado: preencha o arquivo config.js.");
  const[{initializeApp},A,F]=await Promise.all(["firebase-app.js","firebase-auth.js","firebase-firestore.js"].map(f=>import(B+f)));
  const app=initializeApp(cfg),auth=A.getAuth(app),db=F.getFirestore(app);
- window.cloud={sair:()=>A.signOut(auth),col:uid=>({
+ window.cloud={sair:()=>A.signOut(auth),nome:async n=>A.updateProfile(auth.currentUser,{displayName:n}),col:uid=>({
   get:async()=>{const s=await F.getDocsFromServer(F.collection(db,"users",uid,"docs"));return{docs:s.docs.map(d=>({id:d.id,data:()=>JSON.parse(d.data().j)}))}},
   doc:k=>({set:v=>F.setDoc(F.doc(db,"users",uid,"docs",k),{j:JSON.stringify(v)}),delete:()=>F.deleteDoc(F.doc(db,"users",uid,"docs",k))})})};
  const dados=()=>({email:form.email.value.trim(),senha:form.senha.value,nome:form.nome.value.trim()});
