@@ -1,4 +1,4 @@
-const C="financas-v4";
+const C="financas-v5";
 const BASE=["./","index.html","app.js","config.js","nuvem.js","manifest.webmanifest","icone-192.png"];
 self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(BASE)))});
 self.addEventListener("activate",e=>e.waitUntil(clients.claim()));

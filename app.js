@@ -142,12 +142,73 @@ function summary(x){return kpis([["Receitas",brl(x.rec)],["Investimentos",brl(x.
 const V={};
 const fold=(t,h)=>`<details class="card"><summary>${t}</summary>${h}</details>`;
 const hero=(label,res,x)=>`<div class="hero"><small>${label}</small><strong class="${res<0?"bad":"ok"}">${brl(res)}</strong><div class="tri"><div><small>Entrou</small><b class="ok">${brl(x.rec)}</b></div><div><small>Saiu</small><b class="bad">${brl(x.desp)}</b></div><div><small>Guardado</small><b>${brl(x.inv)}</b></div></div><button class="p big" data-a="quick">+ Novo lançamento</button></div>`;
-V.painel=()=>{const x=year();
- return `<div class="card"><div class="row sp"><h2>Seja bem-vindo(a)${NOME?", "+esc(NOME.split(" ")[0]):""}! 👋</h2><button class="s ghost" data-a="nome">${NOME?"Editar nome":"Informar meu nome"}</button></div><p class="mut">Que bom ter você por aqui. Comece lançando suas receitas e despesas.</p></div>`+hero(`Saldo de ${Y}`,x.res,x)+ruleHero()+
-`<div class="card"><h2>Mês a mês em ${Y}</h2>${cols([["Receitas",x.ms.map(m=>m.rec),0],["Despesas",x.ms.map(m=>m.desp),1],["Investimentos",x.ms.map(m=>m.inv),2]],"Receitas, despesas e investimentos por mês")}</div>
-`+fold("Despesas por categoria",donut(catData(x),"Despesas por categoria"))+fold("Como estou na minha regra",method(x))+fold("Resumo anual completo",`<div class="scroll"><table><tr><th>Categoria / item</th>${M.map(m=>`<th>${m}</th>`).join("")}<th>Total</th></tr>`+
-cfg().cats.map(c=>`<tr class="t"><td>${esc(c.name)}</td>${x.ms.map(m=>`<td>${brl(m.cats[c.id]||0)}</td>`).join("")}<td>${brl(x.cats[c.id]||0)}</td></tr>`+c.items.filter(i=>x.by[i.id]).map(i=>`<tr><td class="mut">${esc(i.name)}</td>${x.ms.map(m=>`<td>${brl(m.by[i.id]||0)}</td>`).join("")}<td>${brl(x.by[i.id])}</td></tr>`).join("")).join("")+
-`<tr class="t"><td>Resultado</td>${x.ms.map(m=>`<td class="${m.res<0?"bad":""}">${brl(m.res)}</td>`).join("")}<td>${brl(x.res)}</td></tr></table></div>`)};
+/* ---------- planejado x realizado ---------- */
+let cmpMet="desp",rsMode="mes",rsAll=false,dg="mes";
+const first=()=>NOME?NOME.split(" ")[0]:"";
+const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]/g,"");
+const nf=v=>Math.abs(v)<.005?"–":v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+const plMes=m=>{const t=planTot(m);return{rec:t.rec,desp:t.pag,inv:t.rec*cfg().rule.i/100}};
+function resumoModel(){
+ const p=plan(),CAL=M.map((_,m)=>calc(m)),used=new Set(),Z=()=>Array(12).fill(0);
+ const take=(kind,name)=>{const rs=p[kind].filter(r=>!used.has(r.id)&&norm(r.name)===norm(name));rs.forEach(r=>used.add(r.id));return rs};
+ const sr=rs=>M.map((_,m)=>sum(rs.map(r=>r.v[m]||0)));
+ const groups=[],mk=(k,title,lines)=>{const hasP=lines.some(l=>l.plan);const g={k,title,lines,real:M.map((_,m)=>sum(lines.map(l=>l.real[m]))),plan:hasP?M.map((_,m)=>sum(lines.map(l=>l.plan?l.plan[m]:0))):null};groups.push(g);return g};
+ const cats=cfg().cats;
+ cats.filter(c=>c.type==="rec").forEach(c=>mk("rec",c.name,c.items.map(i=>({name:i.name,plan:sr(take("rec",i.name)),real:CAL.map(r=>r.by[i.id]||0)}))));
+ const extraRec=p.rec.filter(r=>!used.has(r.id));
+ if(extraRec.length){const g=groups.find(g=>g.k==="rec");const ls=extraRec.map(r=>({name:r.name,plan:r.v.slice(),real:Z()}));if(g){g.lines.push(...ls);g.plan=M.map((_,m)=>sum(g.lines.map(l=>l.plan?l.plan[m]:0)))}else mk("rec","Receitas planejadas",ls)}
+ cats.filter(c=>c.type==="inv").forEach(c=>mk("inv",c.name,c.items.map(i=>({name:i.name,plan:null,real:CAL.map(r=>r.by[i.id]||0)}))));
+ cats.filter(c=>c.type==="desp").forEach(c=>mk("desp",c.name,c.items.map(i=>({name:i.name,plan:sr(take("pag",i.name)),real:CAL.map(r=>r.by[i.id]||0)}))));
+ const extraP=p.pag.filter(r=>!used.has(r.id));
+ if(extraP.length)mk("desp","Planejadas sem item correspondente",extraP.map(r=>({name:r.name,plan:r.v.slice(),real:Z()})));
+ if(cfg().cards.length)mk("desp","Cartões de crédito (fatura)",cfg().cards.map(c=>({name:c.name,plan:M.map((_,m)=>cardAt(c,Y,m)),real:Z(),card:true})));
+ const tot={};["rec","inv","desp"].forEach(k=>{const g=groups.filter(g=>g.k===k);tot[k]={plan:M.map((_,m)=>sum(g.map(x=>x.plan?x.plan[m]:0))),real:M.map((_,m)=>sum(g.map(x=>x.real[m])))}});
+ tot.inv.plan=M.map((_,m)=>plMes(m).inv);
+ tot.res={plan:M.map((_,m)=>tot.rec.plan[m]-tot.desp.plan[m]-tot.inv.plan[m]),real:M.map((_,m)=>tot.rec.real[m]-tot.desp.real[m]-tot.inv.real[m])};
+ return{groups,tot}}
+const goodDiff=(k,d)=>Math.abs(d)<.005?"":(k==="desp"?d<0:d>0)?"ok":"bad";
+
+function ruleDonut(x){const R=cfg().rule,used=x.o+x.v+x.inv,free=x.rec-used;
+ const S=[["Obrigatórias",x.o,"var(--c0)",R.o,0],["Dia a dia",x.v,"var(--c1)",R.v,0],["Reserva e investimentos",x.inv,"var(--c2)",R.i,1]];
+ const sl=S.filter(s=>s[1]>0).map(s=>[s[0],s[1],s[2]]);if(x.rec>0&&free>.005)sl.push(["Ainda disponível",free,"var(--c9)"]);
+ const t=sum(sl.map(s=>s[1]));
+ if(!t)return`<p class="mut">Nada lançado em ${MF[mon]} ainda. Toque em “+ Novo lançamento” para ver o gráfico.</p>`;
+ let a=0;const arcs=sl.map(s=>{const f=s[1]/t*100,o=`<circle r="72" cx="100" cy="100" fill="none" stroke="${s[2]}" stroke-width="24" pathLength="100" stroke-dasharray="${Math.max(0,f-.6)} ${100-Math.max(0,f-.6)}" stroke-dashoffset="${-a}" transform="rotate(-90 100 100)"><title>${esc(s[0])}: ${brl(s[1])}</title></circle>`;a+=f;return o}).join("");
+ const big=x.rec>0?pc(used/x.rec):brl(used),sub=x.rec>0?"da renda usada":"lançado";
+ const leg=S.map(([n,v,c,meta,min])=>{const a2=x.rec?v/x.rec:0,good=min?a2>=meta/100-1e-9:a2<=meta/100+1e-9;return`<div class="lg"><i style="background:${c}"></i><div><b>${n}</b><small>${brl(v)}${x.rec?` · ${pc(a2)} da renda · meta ${meta}%`:""}</small></div>${x.rec?`<em class="${good?"ok":"bad"}">${good?"✓":"!"}</em>`:""}</div>`}).join("")+(x.rec>0&&free>.005?`<div class="lg"><i style="background:var(--c9)"></i><div><b>Ainda disponível</b><small>${brl(free)} · ${pc(free/x.rec)} da renda</small></div></div>`:"")+(x.rec>0&&free<-.005?`<p class="bad" style="margin:8px 0 0">Você gastou ${brl(-free)} a mais do que recebeu em ${MF[mon]}.</p>`:"");
+ return`<div class="pie"><svg viewBox="0 0 200 200" role="img" aria-label="Distribuição do mês pela regra ${rname(R)}">${arcs}<text x="100" y="98" text-anchor="middle" style="font:600 26px 'Playfair Display',serif;fill:var(--ink)">${big}</text><text x="100" y="118" text-anchor="middle" style="font-size:11px">${sub}</text></svg><div class="pl">${leg}</div></div>`}
+
+function cmpMonth(){const p=plMes(mon),r=calc(mon);
+ const L=[["Receitas","rec","var(--c0)"],["Despesas","desp","var(--c1)"],["Investimentos (meta da regra)","inv","var(--c3)"]],mx=Math.max(1,...L.flatMap(l=>[p[l[1]],r[l[1]]]));
+ return L.map(([n,k,c])=>{const d=r[k]-p[k];return`<div class="cmp"><div class="row sp"><b>${n}</b><span class="${p[k]||r[k]?goodDiff(k,d):"mut"}" style="font-size:12.5px">${p[k]||r[k]?(d>=0?"+ ":"− ")+brl(Math.abs(d)):""}</span></div><div class="cb"><span>Planejado</span><div class="bar"><i style="width:${p[k]/mx*100}%;background:var(--c2)"></i></div><em>${brl(p[k])}</em></div><div class="cb"><span>Realizado</span><div class="bar"><i style="width:${r[k]/mx*100}%;background:${c}"></i></div><em>${brl(r[k])}</em></div></div>`}).join("")+`<p class="mut" style="margin:6px 0 0;font-size:12px">O planejado vem da aba Planejamento. Para investimentos, usa a meta da sua regra sobre a renda planejada.</p>`}
+
+function dayGrid(){const x=calc(mon),es=[...entries()],days=new Date(Y,mon+1,0).getDate();
+ return`<p class="mut">Toque no + para lançar naquele item.</p><div class="scroll"><table><tr><th>Item</th>${Array.from({length:days},(_,d)=>`<th>${d+1}</th>`).join("")}<th>Total</th></tr>${cfg().cats.map(c=>`<tr class="t"><td>${esc(c.name)}</td>${"<td></td>".repeat(days)}<td>${brl(x.cats[c.id]||0)}</td></tr>`+c.items.map(i=>`<tr><td><button class="s" data-a="entry" data-item="${i.id}" aria-label="Lançar">+</button> ${esc(i.name)}</td>${Array.from({length:days},(_,d)=>{const v=sum(es.filter(e=>e.item===i.id&&e.day===d+1).map(e=>e.val));return`<td>${v?fmtN(v):""}</td>`}).join("")}<td>${brl(x.by[i.id]||0)}</td></tr>`).join("")).join("")}</table></div>`}
+
+V.painel=()=>{const x=calc(mon),yx=year(),R=cfg().rule,mdl=resumoModel();
+ const ban=`<div class="banner"><div class="bn-top"><div><small>Bem-vinda${first()?",":"!"}</small>${first()?`<h2 class="bn-h">${esc(first())}</h2>`:""}<span>Seu painel de ${MF[mon]} de ${Y}</span></div><button class="bn-ghost" data-a="nome">${NOME?"Editar nome":"Informar meu nome"}</button></div><div class="bn-saldo"><small>Saldo de ${MF[mon]}</small><strong class="${x.res<0?"neg":""}">${brl(x.res)}</strong></div><div class="bn-st"><div><small>Entrou</small><b>${brl(x.rec)}</b></div><div class="w"><small>Saiu</small><b>${brl(x.desp)}</b></div><div><small>Guardado</small><b>${brl(x.inv)}</b></div></div><button class="bn-new" data-a="quick">+ Novo lançamento</button></div>`;
+ const rowsA=[["Receitas","rec",mdl.tot.rec],["Investimentos","inv",mdl.tot.inv]].concat(mdl.groups.filter(g=>g.k==="desp").map(g=>[g.title,"desp",{plan:g.plan,real:g.real}]));
+ const yr=a=>a?sum(a):null,tr=(n,k,o,cls="")=>{const p=yr(o.plan),r=sum(o.real),d=p==null?null:r-p;return`<tr class="${cls}"><td>${esc(n)}</td><td>${p==null?"–":nf(p)}</td><td>${nf(r)}</td><td class="${d==null?"":goodDiff(k,d)}">${d==null?"–":(d>0?"+":"")+nf(d)}</td></tr>`};
+ const annual=`<div class="card"><h2>Resumo anual de ${Y}</h2><div class="scroll"><table class="cmpt"><tr><th>Item</th><th>Planejado</th><th>Realizado</th><th>Diferença</th></tr>${rowsA.filter(r=>r[0]==="Receitas"||r[0]==="Investimentos"||yr(r[2].plan)||sum(r[2].real)).map(r=>tr(r[0],r[1],r[2])).join("")}${tr("Total de despesas","desp",mdl.tot.desp,"t")}${tr("Resultado do ano","rec",mdl.tot.res,"t")}</table></div><p class="mut" style="font-size:12px;margin:8px 0 0">Veja o detalhe mês a mês na aba Resumo.</p></div>`;
+ const chart=`<div class="card"><h2>Mês a mês em ${Y}</h2>${cols([["Receitas",yx.ms.map(m=>m.rec),0],["Despesas",yx.ms.map(m=>m.desp),1],["Investimentos",yx.ms.map(m=>m.inv),3]],"Receitas, despesas e investimentos por mês")}</div>`;
+ const K={rec:["Receitas",0],desp:["Despesas",1],inv:["Investimentos",3]};
+ const cmpY=`<div class="card"><div class="row sp" style="margin-bottom:10px"><h2 style="margin:0">Planejado × realizado em ${Y}</h2></div><div class="seg">${Object.keys(K).map(k=>`<button class="${cmpMet===k?"on":""}" data-a="cmp" data-v="${k}">${K[k][0]}</button>`).join("")}</div>${cols([["Planejado",mdl.tot[cmpMet].plan,2],["Realizado",mdl.tot[cmpMet].real,K[cmpMet][1]]],"Planejado e realizado por mês")}</div>`;
+ return ban+monthBar()+`<div class="dgrid"><div class="card"><h2>Como seu dinheiro foi distribuído</h2><p class="mut" style="margin-top:-6px">${MF[mon]} · regra ${rname(R)}</p>${ruleDonut(x)}</div><div class="card"><h2>Planejado × realizado em ${MF[mon]}</h2>${cmpMonth()}</div>${annual}${chart}<div class="span2">${cmpY}</div><div>${ruleHero()}</div><div>${method(x)}</div></div>`+
+ fold(`Despesas de ${MF[mon]} por categoria`,donut(catData(x),"Despesas do mês por categoria"))+fold(`Ver ${MF[mon]} dia a dia`,dayGrid())};
+
+/* ---------- resumo ---------- */
+V.resumo=()=>{const mdl=resumoModel(),mes=rsMode==="mes",nz=l=>(l.plan&&l.plan.some(v=>v))||l.real.some(v=>v);
+ const td=v=>v==null?`<td class="mut">–</td>`:`<td>${nf(v)}</td>`,dif=(k,p,r)=>{if(p==null)return`<td class="mut">–</td>`;const d=r-p;return`<td class="${goodDiff(k,d)}">${d>0?"+":""}${nf(d)}</td>`};
+ const cells=(k,pl,re)=>mes?td(pl?pl[mon]:null)+td(re[mon])+dif(k,pl?pl[mon]:null,re[mon])+td(pl?sum(pl):null)+td(sum(re)):M.map((_,m)=>td(pl?pl[m]:null)+td(re[m])).join("")+td(pl?sum(pl):null)+td(sum(re));
+ const nc=mes?5:26;
+ const head=mes?`<tr><th>Item</th><th>Planejado</th><th>Realizado</th><th>Diferença</th><th>Plan. ano</th><th>Real. ano</th></tr>`:`<tr><th rowspan="2">Item</th>${M.map(m=>`<th colspan="2" class="mh">${m}</th>`).join("")}<th colspan="2" class="mh yh">Total ano</th></tr><tr>${M.map(()=>`<th class="sh">Plan.</th><th class="sh">Real.</th>`).join("")}<th class="sh yh">Plan.</th><th class="sh yh">Real.</th></tr>`;
+ let body="";
+ mdl.groups.forEach(g=>{const ls=g.lines.filter(l=>rsAll||nz(l));if(!ls.length&&!rsAll)return;
+  body+=`<tr class="gh k-${g.k}"><td>${esc(g.title)}</td>${"<td></td>".repeat(nc)}</tr>`+ls.map(l=>`<tr><td class="li">${esc(l.name)}${l.card?" <small class='mut'>fatura</small>":""}</td>${cells(g.k,l.plan,l.real)}</tr>`).join("")+`<tr class="gt k-${g.k}"><td>Total ${esc(g.title)}</td>${cells(g.k,g.plan,g.real)}</tr>`});
+ const T=(n,k,o,cls)=>`<tr class="gx ${cls}"><td>${n}</td>${cells(k,o.plan,o.real)}</tr>`;
+ body+=T("Total de receitas","rec",mdl.tot.rec,"k-rec")+T("Total de investimentos <small>(plan.: meta da regra)</small>","inv",mdl.tot.inv,"k-inv")+T("Total de despesas","desp",mdl.tot.desp,"k-desp")+T("Resultado (receitas − despesas − investimentos)","rec",mdl.tot.res,"k-res");
+ return`<div class="seg"><button class="${mes?"on":""}" data-a="rs" data-v="mes">Por mês</button><button class="${mes?"":"on"}" data-a="rs" data-v="ano">Ano inteiro</button></div>`+(mes?monthBar():"")+
+ `<div class="card" style="padding:14px"><div class="row sp"><h2 style="margin:0">${mes?`${MF[mon]} de ${Y}`:`Ano de ${Y}`}</h2><label class="row mut" style="font-size:13px"><input type="checkbox" data-c="rsall" ${rsAll?"checked":""} style="width:18px;min-height:18px"> Mostrar itens sem valor</label></div><p class="mut" style="font-size:12.5px;margin:6px 0 10px">Planejado vem da aba Planejamento e realizado, dos Lançamentos. Dica: use o mesmo nome do item no Planejamento para o sistema comparar linha a linha. Cartões entram só no planejado.</p><div class="scroll rs"><table class="rst">${head}${body}</table></div></div>`};
 
 const monthBar=()=>`<div class="months">${M.map((m,i)=>`<button class="s ${i===mon?"on":""}" data-a="mon" data-v="${i}">${m}</button>`).join("")}</div>`;
 V.lanc=()=>{const x=calc(mon),es=[...entries()].sort((a,b)=>(b.day||0)-(a.day||0)),map=Object.fromEntries(items().map(i=>[i.id,i]));
@@ -157,7 +218,7 @@ V.lanc=()=>{const x=calc(mon),es=[...entries()].sort((a,b)=>(b.day||0)-(a.day||0
  return monthBar()+hero(`Saldo de ${MF[mon]}`,x.res,x)+`<div class="card"><h2>Movimentações</h2>${list}</div>`+fold("Gráficos do mês",donut(catData(x),"Despesas do mês por categoria"))+fold("Como estou na minha regra",method(x))+fold("Ver por dia do mês",grid)};
 
 function planTable(k,title){const p=plan(),R=p[k];
- return`<tr class="t"><td>${title}</td><td></td>${M.map(()=>"<td></td>").join("")}<td></td><td></td></tr>`+R.map(r=>`<tr><td><input class="n" value="${esc(r.name)}" data-c="pname" data-k="${k}" data-id="${r.id}" aria-label="Nome"></td><td><input class="d" inputmode="numeric" value="${r.day}" data-c="pday" data-k="${k}" data-id="${r.id}" aria-label="Dia"></td>${r.v.map((v,m)=>`<td><input inputmode="decimal" value="${fmtN(v)}" data-c="pval" data-k="${k}" data-id="${r.id}" data-m="${m}" aria-label="${M[m]}"></td>`).join("")}<td>${brl(sum(r.v))}</td><td><button class="s" data-a="prep" data-k="${k}" data-id="${r.id}">Repetir</button> <button class="s" data-a="pdel" data-k="${k}" data-id="${r.id}">Excluir</button></td></tr>`).join("")+`<tr><td><button class="s p" data-a="padd" data-k="${k}">+ Adicionar linha</button></td>${"<td></td>".repeat(15)}</tr>`}
+ return`<tr class="t"><td>${title}</td><td></td>${M.map(()=>"<td></td>").join("")}<td></td><td></td></tr>`+R.map(r=>`<tr><td><input class="n" list="dl-items" value="${esc(r.name)}" data-c="pname" data-k="${k}" data-id="${r.id}" aria-label="Nome"></td><td><input class="d" inputmode="numeric" value="${r.day}" data-c="pday" data-k="${k}" data-id="${r.id}" aria-label="Dia"></td>${r.v.map((v,m)=>`<td><input inputmode="decimal" value="${fmtN(v)}" data-c="pval" data-k="${k}" data-id="${r.id}" data-m="${m}" aria-label="${M[m]}"></td>`).join("")}<td>${brl(sum(r.v))}</td><td><button class="s" data-a="prep" data-k="${k}" data-id="${r.id}">Repetir</button> <button class="s" data-a="pdel" data-k="${k}" data-id="${r.id}">Excluir</button></td></tr>`).join("")+`<tr><td><button class="s p" data-a="padd" data-k="${k}">+ Adicionar linha</button></td>${"<td></td>".repeat(15)}</tr>`}
 V.plan=()=>{if(pv==="mes")return planMonth();const T=M.map((_,m)=>planTot(m)),tot=k=>sum(T.map(t=>t[k])),neg=T.map((t,i)=>t.saldo<-.005?M[i]:null).filter(Boolean);
  const line=(n,k,cls)=>`<tr class="t"><td>${n}</td><td></td>${T.map(t=>`<td class="${cls&&t[k]<0?"bad":""}">${brl(t[k])}</td>`).join("")}<td>${brl(tot(k))}</td><td></td></tr>`;
  return planSwitch()+kpis([["Recebimentos no ano",brl(tot("rec"))],["Pagamentos no ano",brl(tot("pag"))],[`Renda destinada (${cfg().rule.o}%)`,brl(tot("dest"))],["Previsão de saldo",brl(tot("saldo")),tot("saldo")<0?"bad":"ok"],["Sobra sobre a renda total",brl(tot("livre")),tot("livre")<0?"bad":"ok"]])+
@@ -168,7 +229,7 @@ V.plan=()=>{if(pv==="mes")return planMonth();const T=M.map((_,m)=>planTot(m)),to
 let pv="mes";
 const planSwitch=()=>`<div class="seg"><button class="${pv==="mes"?"on":""}" data-a="pv" data-v="mes">Por mês</button><button class="${pv==="ano"?"on":""}" data-a="pv" data-v="ano">Ano inteiro</button></div>`;
 function planMonth(){const p=plan(),t=planTot(mon),R=cfg().rule;
- const list=(k,title,btn)=>`<div class="card"><div class="row sp"><h2>${title}</h2><b>${brl(k==="rec"?t.rec:t.fix)}</b></div>${p[k].map(r=>`<div class="prow"><input class="nm" value="${esc(r.name)}" data-c="pname" data-k="${k}" data-id="${r.id}" aria-label="Nome"><label>Dia<input class="d" inputmode="numeric" value="${r.day}" data-c="pday" data-k="${k}" data-id="${r.id}"></label><label>Valor em ${M[mon]}<input class="vl" inputmode="decimal" placeholder="0,00" value="${fmtN(r.v[mon])}" data-c="pval" data-k="${k}" data-id="${r.id}" data-m="${mon}"></label><div class="row">${r.v[mon]?`<button class="s ghost" data-a="pzero" data-k="${k}" data-id="${r.id}">Sem valor em ${M[mon]}</button>`:""}${mon<11?`<button class="s" data-a="prep1" data-k="${k}" data-id="${r.id}">Repetir até Dez</button>`:""}<button class="s ghost" data-a="pdel" data-k="${k}" data-id="${r.id}">Excluir</button></div></div>`).join("")}<button class="add" data-a="padd" data-k="${k}">${btn}</button></div>`;
+ const list=(k,title,btn)=>`<div class="card"><div class="row sp"><h2>${title}</h2><b>${brl(k==="rec"?t.rec:t.fix)}</b></div>${p[k].map(r=>`<div class="prow"><input class="nm" list="dl-items" value="${esc(r.name)}" data-c="pname" data-k="${k}" data-id="${r.id}" aria-label="Nome"><label>Dia<input class="d" inputmode="numeric" value="${r.day}" data-c="pday" data-k="${k}" data-id="${r.id}"></label><label>Valor em ${M[mon]}<input class="vl" inputmode="decimal" placeholder="0,00" value="${fmtN(r.v[mon])}" data-c="pval" data-k="${k}" data-id="${r.id}" data-m="${mon}"></label><div class="row">${r.v[mon]?`<button class="s ghost" data-a="pzero" data-k="${k}" data-id="${r.id}">Sem valor em ${M[mon]}</button>`:""}${mon<11?`<button class="s" data-a="prep1" data-k="${k}" data-id="${r.id}">Repetir até Dez</button>`:""}<button class="s ghost" data-a="pdel" data-k="${k}" data-id="${r.id}">Excluir</button></div></div>`).join("")}<button class="add" data-a="padd" data-k="${k}">${btn}</button></div>`;
  return planSwitch()+monthBar()+`<div class="hero"><small>Previsão de saldo em ${MF[mon]}</small><strong>${brl(t.saldo)}</strong><div class="row"><span>Renda destinada (${R.o}%) ${brl(t.dest)}</span><span>Pagamentos ${brl(t.pag)}</span></div></div>`+(t.rec||t.pag?`<div class="tip ${t.saldo<-.005?"bad":"ok"}">${t.saldo<-.005?`Atenção! Ajuste necessário: os pagamentos passam ${brl(-t.saldo)} dos ${R.o}% da regra.`:`Pagamentos dentro dos ${R.o}% da regra ${rname(R)}.`}</div>`:"")+list("rec","Recebimentos","+ Adicionar recebimento")+list("pag","Pagamentos","+ Adicionar pagamento")+`<div class="card"><div class="row sp"><h2>Cartões de crédito</h2><b>${brl(t.card)}</b></div>${cfg().cards.map(c=>`<div class="row sp line"><span>${esc(c.name)}</span><span>${brl(cardAt(c,Y,mon))}</span></div>`).join("")}<button class="add" data-a="tab" data-v="cart">Gerenciar cartões</button></div>`}
 
 V.cart=()=>{const C=cfg().cards,T=M.map((_,m)=>sum(C.map(c=>cardAt(c,Y,m)))),N=M.map((_,m)=>sum(C.map(c=>cardAt(c,Y+1,m))));
@@ -191,10 +252,11 @@ V.metas=()=>{const E=cfg().env,x=year(),avg=x.n?x.rec/x.n:0,inc=E.income||avg,P=
 <div class="row" style="margin-bottom:12px"><button class="p" data-a="env">+ Novo envelope</button></div>
 <div class="card"><h2>Distribuição da renda</h2>${donut(E.list.map((e,i)=>[e.name,inc*P[i]/100,i]),"Distribuição por envelope")}</div>`};
 
-V.diag=()=>{const x=year(),n=x.n||1,inc=x.rec/n,R=cfg().rule,C=cfg().cats.filter(c=>c.type==="desp"),ob=x.o/n,com=inc?ob/inc:0;
+V.diag=()=>{const mx=dg==="mes",x=mx?(c=>({...c,n:c.rec>0?1:0}))(calc(mon)):year(),n=x.n||1,inc=x.rec/n,R=cfg().rule,C=cfg().cats.filter(c=>c.type==="desp"),ob=x.o/n,com=inc?ob/inc:0;
  const need=R.o?ob/(R.o/100):0,adj=ob-inc*R.o/100,sq=Math.round(com*100);
- if(!x.n)return`<div class="card"><h2>Diagnóstico financeiro</h2><p class="mut">Lance ao menos um mês com receita em ${Y} para gerar o diagnóstico.</p></div>`;
- return kpis([["Média de renda mensal",brl(inc)],["Obrigatórias (média mensal)",brl(ob)],["Comprometimento com obrigatórias",pc(com),com>R.o/100?"bad":"ok"],[`Renda necessária para ${R.o}%`,R.o?brl(need):"–"],["Ajuste necessário",adj>0?brl(adj):"Nenhum",adj>0?"bad":"ok"]])+
+ const top=`<div class="seg"><button class="${mx?"on":""}" data-a="dg" data-v="mes">Por mês</button><button class="${mx?"":"on"}" data-a="dg" data-v="ano">Ano inteiro</button></div>`+(mx?monthBar():"");
+ if(!x.n)return top+`<div class="card"><h2>Diagnóstico financeiro</h2><p class="mut">Lance ao menos uma receita ${mx?`em ${MF[mon]} de ${Y}`:`em ${Y}`} para gerar o diagnóstico.</p></div>`;
+ return top+kpis([[mx?"Renda do mês":"Média de renda mensal",brl(inc)],[mx?"Obrigatórias do mês":"Obrigatórias (média mensal)",brl(ob)],["Comprometimento com obrigatórias",pc(com),com>R.o/100?"bad":"ok"],[`Renda necessária para ${R.o}%`,R.o?brl(need):"–"],["Ajuste necessário",adj>0?brl(adj):"Nenhum",adj>0?"bad":"ok"]])+
  `<div class="grid"><div class="card"><h2>Despesas obrigatórias por categoria</h2>${C.map((c,i)=>{const v=(x.co[c.id]||0)/n;return`<div class="row sp"><span>${esc(c.name)}</span><span class="mut">${brl(v)} · ${pc(inc?v/inc:0)}</span></div>${bar(inc?v/inc:0,col_(i))}`}).join("")}</div>
 <div class="card"><h2>Padrão de vida atual</h2><div class="waffle" role="img" aria-label="${sq}% da renda comprometida">${Array.from({length:100},(_,i)=>`<i style="${i<sq?`background:var(--${i<R.o?"pri":"bad"})`:""}"></i>`).join("")}</div><p class="mut">Cada quadrado é 1% da renda. Vermelho é o que passa do limite de ${R.o}%.</p></div>
 <div class="card"><h2>Padrão ideal (${R.o}/${R.v}/${R.i})</h2><table><tr><th>Grupo</th><th>Ideal</th><th>Atual</th></tr>${[["Obrigatórias",R.o,ob],["Variáveis",R.v,x.v/n],["Investimentos",R.i,x.inv/n]].map(a=>`<tr><td>${a[0]}</td><td>${brl(inc*a[1]/100)}</td><td>${brl(a[2])}</td></tr>`).join("")}</table></div>${method(x)}</div>
@@ -206,16 +268,19 @@ V.ajustes=()=>{
 <div class="grid">${cfg().cats.map(c=>`<div class="card"><div class="row sp"><h3>${esc(c.name)} <span class="mut">${TYPES[c.type]}</span></h3><button class="s" data-a="cat" data-id="${c.id}">Editar</button></div><table style="table-layout:fixed">${c.items.map(i=>`<tr><td style="white-space:normal">${esc(i.name)}${i.venc?`<div class="mut">vence dia ${i.venc}</div>`:""}</td><td style="width:105px">${c.type==="desp"?`<button class="s ${i.custo==="O"?"on":""}" data-a="custo" data-id="${i.id}">${i.custo==="O"?"Obrigatória":"Variável"}</button>`:""}</td><td style="width:75px"><button class="s" data-a="item" data-cat="${c.id}" data-id="${i.id}">Editar</button></td></tr>`).join("")}</table><button class="s" data-a="item" data-cat="${c.id}" style="margin-top:8px">+ Novo item</button></div>`).join("")}</div>
 <div class="card"><h2>Sua conta</h2><p class="mut" id="conta">${NOME?esc(NOME)+" · ":""}${esc($("#quem").textContent)}</p><div class="row" style="margin-bottom:8px"><button class="s" data-a="nome">${NOME?"Editar nome":"Informar meu nome"}</button></div><div class="row"><button class="p" data-a="install">Instalar como aplicativo</button><button data-a="logout">Sair</button></div></div><div class="card"><h2>Seus dados</h2><div class="row"><button class="p" data-a="export">Baixar cópia de segurança</button><button data-a="import">Importar dados</button><button data-a="reset">Apagar tudo</button></div></div>`};
 
-const TABS=[["painel","Início"],["lanc","Lançamentos"],["plan","Planejamento"],["cart","Cartões"],["metas","Metas"],["diag","Diagnóstico"],["ajustes","Ajustes"],["mais","Mais"]];
+const TABS=[["painel","Dashboard"],["lanc","Lançamentos"],["plan","Planejamento"],["resumo","Resumo"],["cart","Cartões"],["metas","Metas"],["diag","Diagnóstico"],["ajustes","Ajustes"],["mais","Mais"]];
 V.mais=()=>[["metas","Metas de gastos","Quanto separar para cada coisa"],["diag","Diagnóstico","Como está o comprometimento da renda"],["ajustes","Ajustes","Regra, categorias e sua conta"]].map(a=>`<button class="menu" data-a="tab" data-v="${a[0]}"><b>${a[1]}</b><small>${a[2]}</small></button>`).join("");
-const IC={painel:"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",lanc:"M12 5v14M5 12h14",plan:"M5 6h14v14H5zM5 10h14M9 3v5M15 3v5",cart:"M3 6h18v12H3zM3 10h18",metas:"M12 3a9 9 0 1 0 9 9M12 8a4 4 0 1 0 4 4M12 12l8-8",diag:"M4 20V11M10 20V4M16 20v-6M3 20h18",mais:"M5 12h.01M12 12h.01M19 12h.01",ajustes:"M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"};
+const IC={resumo:"M4 5h16v14H4zM4 10h16M10 5v14",painel:"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",lanc:"M12 5v14M5 12h14",plan:"M5 6h14v14H5zM5 10h14M9 3v5M15 3v5",cart:"M3 6h18v12H3zM3 10h18",metas:"M12 3a9 9 0 1 0 9 9M12 8a4 4 0 1 0 4 4M12 12l8-8",diag:"M4 20V11M10 20V4M16 20v-6M3 20h18",mais:"M5 12h.01M12 12h.01M19 12h.01",ajustes:"M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"};
 let ultimaTela="";
 function render(){
  const ys=new Set([Y,Y-1,Y+1,now.getFullYear()]);Object.keys(D).forEach(k=>{const m=k.match(/^[pm]-(\d{4})/);if(m)ys.add(+m[1])});
  for(let y=2026;y<=2030;y++)ys.add(y);
  $("#year").innerHTML=[...ys].sort().map(y=>`<option ${y===Y?"selected":""}>${y}</option>`).join("");
  const grupo=tab;
- $("#nav").innerHTML=TABS.filter(t=>t[0]!=="mais").map(t=>`<button class="${t[0]===grupo?"on":""}" data-a="tab" data-v="${t[0]}" ${t[0]===grupo?'aria-current="page"':""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[t[0]]}"/></svg><span>${t[0]==="painel"?"Início":t[0]==="lanc"?"Lançar":t[0]==="plan"?"Planejar":t[1]}</span></button>`).join("");
+ $("#nav").innerHTML=TABS.filter(t=>t[0]!=="mais").map(t=>`<button class="${t[0]===grupo?"on":""}" data-a="tab" data-v="${t[0]}" ${t[0]===grupo?'aria-current="page"':""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[t[0]]}"/></svg><span>${t[0]==="lanc"?"Lançar":t[1]}</span></button>`).join("");
+ $("#nav").insertAdjacentHTML("afterbegin",`<div class="navhead"><div class="logo">EG</div><div><small>Bem-vinda${first()?",":"!"}</small>${first()?`<b>${esc(first())}</b>`:""}</div></div>`);
+ if(!window._mn){window._mn=1;try{if(localStorage.getItem("fin-menu")==="off")document.body.classList.add("menuoff")}catch(e){}}
+ { const seen=new Set();$("#dl-items").innerHTML=items().filter(i=>!seen.has(norm(i.name))&&seen.add(norm(i.name))).map(i=>`<option value="${esc(i.name)}">`).join("") }
  $("#title").textContent=TABS.find(t=>t[0]===tab)[1];$("#chip").textContent="Regra "+rname(cfg().rule);
  const sc=[...document.querySelectorAll(".scroll,.months")].map(e=>e.scrollLeft);
  const ab=ultimaTela===tab?[...document.querySelectorAll("#main details")].map(e=>e.open):[];ultimaTela=tab;
@@ -290,6 +355,8 @@ const A={
   b&&(()=>{c.buys=c.buys.filter(x=>x!==b);save();close();render()}));ccUpdate()},
  env:d=>{const E=cfg().env,e=E.list.find(x=>x.id===d.id);modal(e?"Editar envelope":"Novo envelope",[{n:"name",l:"Nome",v:e?.name},{n:"g",l:"Faz parte de",v:e?.g||"v",o:[["o","Obrigatórias"],["v","Variáveis (dia a dia)"],["i","Investimentos / reserva"]]},{n:"pct",l:E.follow?"Peso dentro do grupo":"Percentual da renda",im:"decimal",v:e?fmtN(e.pct):""},{n:"weekly",l:"Mostrar valor semanal",v:e?.weekly?"1":"0",o:[["0","Não"],["1","Sim"]]}],f=>{if(!f.name.trim())return"Informe o nome.";const p=num(f.pct);if(p<0||p>100)return"Use um número de 0 a 100.";const o={id:e?.id||uid(),name:f.name.trim(),g:f.g,pct:p,weekly:f.weekly==="1"};e?Object.assign(e,o):E.list.push(o);save()},e&&(()=>{E.list=E.list.filter(x=>x!==e);save();close();render()}))},
  pv:d=>{pv=d.v;render()},
+ cmp:d=>{cmpMet=d.v;render()},rs:d=>{rsMode=d.v;render()},dg:d=>{dg=d.v;render()},
+ menu:()=>{const o=document.body.classList.toggle("menuoff");try{localStorage.setItem("fin-menu",o?"off":"on")}catch(e){}},
  quick:()=>abrirLanc({}),
  prep1:d=>{const r=plan()[d.k].find(x=>x.id===d.id);if(!r.v[mon]||mon===11)return confirmBox(mon===11?"Dezembro é o último mês do ano.":`Preencha o valor de ${M[mon]} antes de repetir.`,()=>{});confirmBox(`Copiar ${brl(r.v[mon])} para os meses depois de ${M[mon]}? Os valores desses meses serão substituídos.`,()=>{r.v=r.v.map((v,m)=>m>mon?r.v[mon]:v);save("p-"+Y)})},
  custo:d=>{for(const c of cfg().cats)for(const i of c.items)if(i.id===d.id)i.custo=i.custo==="O"?"V":"O";save();render()},
@@ -320,6 +387,7 @@ document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
  if(t.id==="year"){Y=+t.value;return render()}
  if(t.dataset.rule!==undefined){if(t.value==="custom"){render();return customRule()}if(t.value!=="atual"){const[o,v,i]=t.value.split(",").map(Number);cfg().rule={o,v,i};save()}return render()}
  if(!d.c)return;
+ if(d.c==="rsall"){rsAll=t.checked;return render()}
  if(d.c==="inc"){cfg().env.income=num(t.value);save()}
  else if(d.c==="follow"){const E=cfg().env;if(!t.checked){const P=envPct();E.list.forEach((x,i)=>x.pct=Math.round(P[i]*100)/100)}E.follow=t.checked;save()}
  else{const r=plan()[d.k].find(x=>x.id===d.id);if(d.c==="pname")r.name=t.value;else if(d.c==="pday")r.day=day(t.value);else r.v[+d.m]=num(t.value);save("p-"+Y)}
